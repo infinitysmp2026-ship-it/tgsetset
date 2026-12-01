@@ -4,8 +4,9 @@ An anime-style, hands-and-feet-only fighting mod for **Minecraft Java Edition 1.
 Punches, kickboxing, grabs and throws, teleport strikes, aerial combos, a Rage Mode and its own
 keyframe animation system. By Pixy. MIT license.
 
-> **Status: source release, not yet built against Minecraft or played.**
-> Read [What has and has not been verified](#what-has-and-has-not-been-verified) before relying on it.
+> **Status:** version 1.0.0 passed a Gradle build on GitHub Actions. The 1.1.0 control changes have
+> not been built there yet, and neither version has been confirmed in game. See
+> [What has and has not been verified](#what-has-and-has-not-been-verified).
 
 ---
 
@@ -17,7 +18,7 @@ You need **JDK 21** and an internet connection (the first build downloads Gradle
 ./gradlew build          # Windows: gradlew.bat build
 ```
 
-The mod is written to `build/libs/pixy-hand-combat-1.0.0+mc1.21.11.jar`. Use that file, not the
+The mod is written to `build/libs/pixy-hand-combat-1.1.0+mc1.21.11.jar`. Use that file, not the
 `-sources` one. The unit tests run as part of the build.
 
 ### Build on GitHub instead
@@ -51,73 +52,109 @@ as usual. Blocks are always left to vanilla, so empty-handed mining and opening 
 
 ### Controls
 
-All of these are under **Options → Controls → Key Binds → Pixy Hand Combat**, except the two mouse
-buttons, which follow your vanilla Attack and Use bindings.
-
-| Default | Action |
+| Input | What you get |
 |---|---|
-| Left mouse (Attack) | Punch (aimed at open air or a creature or player; armor stands stay vanilla) |
-| Right mouse (Use) | Heavy attack (aimed at open air, a hostile mob or a player) |
-| B | Kick |
-| R | Rapid Punch |
-| F | Combat Dash (with Sneak: Quick Dodge) |
-| N | Quick Dodge |
-| J | Combat Jump, and one extra jump in mid-air |
-| G | Grab and Throw |
-| V | Teleport Behind |
-| X | Sky Uppercut |
-| C | Flying Kick |
-| Z | Sky Slam |
-| Left Alt (hold) | Charged Punch: release to strike |
+| **Left click** | Light attack combo: each click is the next punch or kick |
+| **Q** | Random Dodge (air dash in mid-air) |
+| **Space** | Normal jump, Combat Jump and air moves |
+| **Left Alt** (tap) | Heavy attack, picked to suit the situation |
+| **Left Alt** (hold, then release) | Charged Punch |
+| **Left Alt + Right click** | Grab and Throw, appearing behind the opponent when possible |
 | H | Rage Mode |
 | M | Combat stance on/off |
-| unbound | Extra Punch key, extra Heavy key, reload visual settings |
 
-**Shared keys.** F (swap hands) and G (quick actions) are also vanilla keys. While you are combat
-ready the mod takes the press; otherwise vanilla gets it. In Creative, C and X are the save/load
-toolbar modifiers, so holding them with a number key also triggers the move: rebind if that bothers you.
+Right click on its own is plain vanilla. All keys are under **Options → Controls → Key Binds →
+Pixy Hand Combat**; the two mouse buttons and Space follow your vanilla Attack, Use and Jump bindings.
 
-### Move variants
+The category also lists optional "direct" keys that call one particular move (kick, teleport, sky slam
+and so on). They are **unbound**; set them only if you want them. Updating from 1.0.0 needs no key
+reset: the new binding names ignore the old saved keys.
 
-| Input | Standing | While holding |
-|---|---|---|
-| Punch | Left → Right → Left → Right → **Punch Combo** (4-hit finisher) | Sneak: **Uppercut** · Strafe: **Hook** · Back: **Double Punch** · Sprint: **Quick Punch** |
-| Heavy | **Heavy Punch** | Sneak: **Heavy Kick** |
-| Kick | Front → Roundhouse → Double Kick | Sneak: **Double Kick** · Strafe: **Side Kick** · Back: **Spinning Kick** · Sprint: **Roundhouse** · Airborne: **Jump Kick** |
+**Q and dropping items.** While you are combat ready (empty hands) Q dodges. With an item in your hand
+it drops the item as usual.
 
-Strafe, sneak, back and sprint variants of the punch apply on the ground; airborne punches follow the
-neutral chain.
+### Left click: light combos
+
+Clicks walk through these chains in order, and each chain flows into the next:
+
+1. Left Punch → Right Punch → Uppercut
+2. Left Punch → Right Punch → Front Kick
+3. Quick Punch → Hook → Roundhouse Kick
+4. Front Kick → Left Punch → Side Kick
+5. Double Punch → Double Kick → Punch Combo
+
+Pause for about 1.5 s and the next click starts the following chain. In mid-air the clicks give Jump
+Kick → Left Punch → Right Punch. A move that is cooling down is skipped.
+
+### Left Alt: heavy attacks
+
+| Situation | Heavy attack |
+|---|---|
+| In the air, or the opponent is | Sky Slam |
+| Sneaking | Heavy Kick |
+| Opponent aimed at but out of reach | Teleport Behind (sprinting: Flying Kick) |
+| Sprinting | Flying Kick |
+| Otherwise | Heavy Punch → Heavy Kick → Sky Uppercut → Spinning Kick → Rapid Punch, in turn |
+
+If the best choice is cooling down or cannot happen, the next one is used. A tap or short press is a
+heavy attack; holding for more than 0.3 s starts charging. Letting go before the charge reaches its
+minimum (about 0.6 s of holding in total) still gives a normal heavy attack.
+
+### Space: jumping
+
+| Press | Result |
+|---|---|
+| On the ground, outside a fight | Vanilla jump only |
+| On the ground, within 3 s of attacking or being hit | Combat Jump |
+| Again in mid-air, sprinting forward at an opponent | Flying Kick |
+| Again in mid-air | One extra jump |
+| Again, after the extra jump, with an opponent in range | Sky Slam |
+
+Space keeps its vanilla meaning while flying, swimming or climbing. The mid-air presses are also off
+whenever you are allowed to fly (**Creative**) or wear an elytra, so test air moves in Survival.
+
+### Q: random dodge
+
+Dodges forward, back, left or right with a moment of protection from attacks. It does not repeat the previous
+direction unless that is the only safe one, avoids walls, drops, water and lava, and if no direction is safe you evade on
+the spot. In mid-air it is an air dash, once per jump. It has a 1.5 s cooldown and does not cut off an
+attack that has only just begun.
+
+### Left Alt + Right click: grab from behind
+
+Aim at an opponent within 12 blocks. If there is a safe spot behind it, you teleport there, grab, lift
+and throw it where you look. This also starts the Teleport Behind cooldown. With no safe spot, or
+while that cooldown runs, it is a normal close-range grab.
 
 ### Abilities
 
-- **Grab and Throw:** catch an opponent, lift them overhead and hurl them where you look. Large
-  creatures (and the Wither, Warden, Ender Dragon and Shulkers) cannot be grabbed.
-- **Teleport Behind:** aim at a target within 12 blocks. You reappear behind it and strike. It refuses
-  if there is no safe, visible spot (walls, fluids, drops, unloaded chunks, world border).
+- **Grab and Throw:** large creatures (and the Wither, Warden, Ender Dragon and Shulkers) cannot be
+  grabbed.
+- **Teleport Behind:** refuses if there is no safe, visible spot (walls, fluids, drops, unloaded
+  chunks, world border).
 - **Sky Uppercut:** launches the opponent and carries you up. Airborne opponents can be juggled with up
   to six follow-up hits.
 - **Sky Slam:** leap at a target and drive it into the ground, with a small shockwave.
 - **Flying Kick:** fly forward foot first and bounce off whatever you hit.
-- **Charged Punch:** hold to charge (full after 2 s), release to strike. A tap shorter than 0.3 s
-  cancels. Full charge hits up to three targets. Dashing, dodging or jumping cancels the charge.
+- **Charged Punch:** full after 2 s of charging, release to strike. Full charge hits up to three
+  targets. Dodging or grabbing cancels the charge.
 - **Rage Mode:** 12 s of extra damage and knockback with an aura; 60 s cooldown after it ends.
-- **Movement:** ground dash in any direction, one air dash per airtime, a dodge with brief protection
-  from entity attacks, a high jump and an air jump. Movement uses normal player physics, so none of it
-  passes through blocks.
+
+All movement uses normal player physics, so none of it passes through blocks.
 
 ### Combos
 
 Combos count **landed** moves. Missing, taking a heavy hit, or pausing for more than 1.5 s resets the
 chain.
 
-| Name | Sequence | Bonus on the last hit |
-|---|---|---|
-| Rising Fang | Left Punch → Right Punch → Uppercut | ×1.35 damage, extra launch |
-| Breaker | Punch → Punch → Front Kick | ×1.20 damage, ×1.50 knockback |
-| Meteor Rush | Flying Kick → Punch → Heavy Punch | ×1.40 damage, ×1.25 knockback |
-| Aftershock | Grab → Throw → any follow-up on the same target (3 s window) | ×1.35 damage, ×1.20 knockback |
+| Name | Sequence | How with the simple controls | Bonus on the last hit |
+|---|---|---|---|
+| Rising Fang | Left Punch → Right Punch → Uppercut | Three clicks (chain 1) | ×1.35 damage, extra launch |
+| Breaker | Punch → Punch → Front Kick | Three clicks (chain 2) | ×1.20 damage, ×1.50 knockback |
+| Meteor Rush | Flying Kick → Punch → Heavy Punch | Sprint + Alt, click, Alt | ×1.40 damage, ×1.25 knockback |
+| Aftershock | Grab → Throw → any follow-up on the same target (3 s window) | Alt + Right click, then attack | ×1.35 damage, ×1.20 knockback |
 
-After a Flying Kick or a throw you need to close the distance again (dash or teleport).
+After a Flying Kick or a throw you need to close the distance again.
 
 ## Configuration
 
@@ -131,18 +168,18 @@ Reload in game with `/pixycombat reload` (operators).
 | Key | Default | Meaning |
 |---|---|---|
 | `damageMultiplier`, `knockbackMultiplier`, `cooldownMultiplier`, `rangeMultiplier` | 1.0 | Global scaling |
-| `comboWindowTicks` | 30 | Time allowed between landed moves (20 ticks = 1 s) |
+| `comboWindowTicks` | 30 | Time allowed between moves in a chain or combo (20 ticks = 1 s) |
 | `interruptDamage` | 4.0 | Hits at least this strong interrupt the victim |
 | `protectAerialFallDamage` | true | No extra fall damage from this mod's aerial moves and launches |
 | `slamShockwaveDamage`, `throwLandingDamage` | 2.0 | Landing damage |
 | `targeting.players` / `hostileMobs` / `passiveMobs` | true | What can be hit |
-| `targeting.armorStands` / `ownPets` / `teammates` | false | " (armor stands: use the combat keys; the mouse buttons stay vanilla on them) |
+| `targeting.armorStands` / `ownPets` / `teammates` | false | " (left click stays vanilla on armor stands) |
 | `targeting.blacklist`, `targeting.grabBlacklist` | list of ids | Never attack / never grab |
 | `targeting.grabMaxWidth`, `grabMaxHeight` | 1.6, 3.0 | Size limit for grabbing |
 | `charge.minTicks`, `charge.maxTicks` | 6, 40 | Charged Punch timing |
 | `rage.enabled`, `durationTicks`, `cooldownTicks` | true, 240, 1200 | Rage Mode (duration is capped at 1200) |
 | `rage.damageMultiplier`, `knockbackMultiplier` | 1.25, 1.15 | Rage strength |
-| `movement.dash`, `dodge`, `airDash`, `combatJump` | true | Enable each movement |
+| `movement.dash`, `dodge`, `airDash`, `combatJump` | true | Enable each movement (Q uses `dodge` and `airDash`; `dash` is the optional direct key) |
 | `movement.dashCooldownTicks`, `dodgeCooldownTicks`, `jumpCooldownTicks` | 20, 30, 14 | Cooldowns |
 | `movement.dodgeInvulnerableTicks`, `dashSpeed` | 7, 1.0 | Dodge protection and dash speed |
 | `moves.<id>.enabled`, `damage`, `finalDamage`, `knockback`, `range`, `cooldownTicks` | per move | See below |
@@ -228,35 +265,38 @@ orders, and tells nearby clients what to animate and draw.
 
 ## What has and has not been verified
 
-The environment this was written in could not download Minecraft, Fabric's Maven artifacts or Gradle.
+The environment this was written in cannot download Minecraft, Fabric's Maven artifacts or Gradle, so
+real builds happen on GitHub Actions.
 
 **Checked**
 
-- All Java sources type-check with JDK 21 `javac` against hand-written stand-ins (signature stubs) for
-  the Minecraft, Fabric, Mixin and Brigadier APIs. Common code compiles without any client classes.
+- Version 1.0.0 built successfully on GitHub Actions (Gradle build including its unit tests).
+- Version 1.1.0 sources type-check with JDK 21 `javac` against hand-written stand-ins (signature stubs)
+  for the Minecraft, Fabric, Mixin and Brigadier APIs. Common code compiles without any client classes.
 - Minecraft method and field names and descriptors in those stubs were matched against Yarn
-  `1.21.11+build.6` mappings, as were the mixin targets. Constructors, enum constants, record
-  components and registry constants cannot be confirmed that way.
-- Fabric API calls were written against the source of Fabric API's 1.21.11 branch.
-- 48 JUnit tests of the game-independent logic and assets pass (run with plain JUnit, not Gradle).
-- Attack poses were reviewed in the standalone previewer.
+  `1.21.11+build.6` mappings.
+- 55 JUnit tests of the game-independent logic (including combo order, heavy choice and dodge
+  selection) and assets pass, run with plain JUnit.
 
 **Not checked**
 
-- **No Gradle build has been run, and no JAR has been produced.** Your first build is the first real
-  compile; version resolution, remapping or a signature the stubs got wrong could fail it.
-- **Nothing has been run in Minecraft:** mixins applying, key handling, the look of animations
-  (first-person hands especially), particles, sounds, HUD layout, game feel, balance and multiplayer.
+- A real Gradle build of 1.1.0, until its GitHub Actions run succeeds.
+- **Anything in Minecraft:** mixins applying, the new key handling (Alt tap and hold, Q, Space), the
+  look of animations (first-person hands especially), particles, sounds, HUD layout, game feel,
+  balance and multiplayer.
 
 If the build fails, the Gradle error output (or the Actions log) shows the file and line to fix.
 
 ### Suggested first in-game test
 
-1. Start a world; check the log for `Loaded ... combat animations` and no mixin errors.
-2. Empty your hands and try every key on a zombie, in first and third person.
-3. Join with a second player: check that animations, grabs and throws look the same on both screens.
-4. Grab someone, then disconnect, die or change dimension on either side; nobody should stay stuck.
-5. Teleport and dash next to walls and ledges.
+1. Use a **Survival** world; check the log for `Loaded ... combat animations` and no mixin errors.
+2. Empty your hands. On a zombie try: repeated left clicks, Alt tap, Alt hold, Alt + right click, Q,
+   Space twice. Check first and third person.
+3. Check that Q still drops a held item, right click still opens chests and trades, and Alt-Tab does
+   not attack.
+4. Join with a second player: animations, grabs and throws should look the same on both screens.
+5. Grab someone, then disconnect, die or change dimension on either side; nobody should stay stuck.
+6. Teleport and dodge next to walls and ledges.
 
 ## Known limitations
 
@@ -270,7 +310,7 @@ If the build fails, the Gradle error output (or the Actions log) shows the file 
 - Sounds are vanilla sounds remapped to the mod's own sound events (override them with a resource pack).
 - No in-game settings screen; edit the JSON files.
 - English only.
-- Left Alt is used by some window managers; rebind Charged Punch if needed.
+- Left Alt is used by some window managers; rebind Heavy Attack if needed.
 
 ## Credits
 

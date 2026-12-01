@@ -1,6 +1,7 @@
 package com.pixygaming.handcombat.combat;
 
 import com.pixygaming.handcombat.abilities.CombatAction;
+import com.pixygaming.handcombat.movement.MovementMath;
 import net.minecraft.server.network.ServerPlayerEntity;
 
 import java.util.UUID;
@@ -32,6 +33,14 @@ public final class PlayerCombat {
 	double fallGuardFloor;
 	long fallGuardUntil;
 	int inputsThisTick;
+	/** Last tick this fighter attacked or was attacked. */
+	long lastEngaged = NEVER;
+	long lastGrounded = NEVER;
+	/** A charge was asked for but could not start, so releasing the key gives a heavy attack. */
+	boolean chargeRefused;
+	private MovementMath.Direction lastDodge;
+
+	private static final long NEVER = -1_000_000L;
 
 	PlayerCombat(ServerPlayerEntity player) {
 		this.id = player.getUuid();
@@ -75,6 +84,24 @@ public final class PlayerCombat {
 		landing = new Landing(now + minimumTicks, now + 120, impact || (landing != null && landing.impact()));
 	}
 
+	/** Whether this fighter attacked or was attacked within the last {@code ticks}. */
+	public boolean engaged(long now, int ticks) {
+		return now - lastEngaged <= ticks;
+	}
+
+	public boolean groundedWithin(long now, int ticks) {
+		return now - lastGrounded <= ticks;
+	}
+
+	/** Direction of the previous random dodge, or {@code null}. */
+	public MovementMath.Direction lastDodge() {
+		return lastDodge;
+	}
+
+	public void setLastDodge(MovementMath.Direction direction) {
+		lastDodge = direction;
+	}
+
 	public void setInvulnerableUntil(long tick) {
 		invulnerableUntil = tick;
 	}
@@ -89,6 +116,10 @@ public final class PlayerCombat {
 		airJumpUsed = false;
 		airHovers = 0;
 		fallGuardUntil = 0;
+		lastEngaged = NEVER;
+		lastGrounded = NEVER;
+		chargeRefused = false;
+		lastDodge = null;
 		combo.reset();
 		selector.reset();
 	}

@@ -19,7 +19,17 @@ public enum ActionType {
 	FLYING_KICK,
 	CHARGE_START,
 	CHARGE_RELEASE,
-	RAGE;
+	RAGE,
+	/** Dodge or air dash in a random direction. */
+	RANDOM_DODGE,
+	/** The jump key was pressed on the ground; becomes a Combat Jump in the middle of a fight. */
+	SPACE_JUMP,
+	/** The jump key was pressed in mid-air. */
+	AIR_JUMP,
+	/** Grab and Throw, appearing behind the opponent first when possible. */
+	SHADOW_GRAB,
+	/** The charge was abandoned, e.g. a screen opened; nothing is struck. */
+	CHARGE_CANCEL;
 
 	public static ActionType byId(int id) {
 		ActionType[] values = values();

@@ -17,6 +17,7 @@ import com.pixygaming.handcombat.effects.EffectType;
 import com.pixygaming.handcombat.effects.ModSounds;
 import com.pixygaming.handcombat.effects.ServerEffects;
 import com.pixygaming.handcombat.entity.Entities;
+import com.pixygaming.handcombat.entity.Targeting;
 import com.pixygaming.handcombat.entity.VictimTracker;
 import com.pixygaming.handcombat.movement.MovementHandler;
 import com.pixygaming.handcombat.networking.ActionPayload;
@@ -42,6 +43,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Server authority over all fighting: validates every input, runs the active actions and keeps the
@@ -53,6 +55,9 @@ public final class CombatManager {
 	private static final int BUFFER_LEAD_TICKS = 6;
 	private static final int BUFFER_LIFE_TICKS = 8;
 	private static final int MAX_INPUTS_PER_TICK = 6;
+	/** The jump key gives a Combat Jump this long after the last blow given or taken. */
+	private static final int ENGAGED_TICKS = 60;
+	private static final double MELEE_SCAN_RANGE = 4.0;
 
 	/** A victim being held, and who holds them. */
 	private record Hold(LivingEntity victim, GrabAction by, long expires) {
@@ -83,8 +88,14 @@ public final class CombatManager {
 			return fighter == null || source.getAttacker() == null || INSTANCE.now >= fighter.invulnerableUntil;
 		});
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
-			if (!blocked && source.getAttacker() != null && taken >= INSTANCE.config().interruptDamage) {
-				INSTANCE.interrupt(entity);
+			if (!blocked && source.getAttacker() != null) {
+				if (entity instanceof ServerPlayerEntity victim) {
+					INSTANCE.fighters.computeIfAbsent(victim.getUuid(), id -> new PlayerCombat(victim)).lastEngaged =
+							INSTANCE.now;
+				}
+				if (taken >= INSTANCE.config().interruptDamage) {
+					INSTANCE.interrupt(entity);
+				}
 			}
 		});
 		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> INSTANCE.onDeathOrLeaveWorld(entity));
@@ -114,32 +125,84 @@ public final class CombatManager {
 		PlayerCombat fighter = fighters.computeIfAbsent(player.getUuid(), id -> new PlayerCombat(player));
 		refresh(fighter, player);
 
+		if (type == ActionType.CHARGE_CANCEL) {
+			abandonCharge(fighter);
+			return;
+		}
 		if (type == ActionType.CHARGE_RELEASE) {
 			// Always honoured so a charge can never get stuck.
-			if (fighter.action instanceof ChargedPunchAction charge) {
-				charge.release();
-			} else if (fighter.buffered != null && fighter.buffered.type() == ActionType.CHARGE_START) {
-				fighter.buffered = null;
+			if (!releaseCharge(fighter)) {
+				return;
 			}
-			return;
+			// The key was let go before there was a charge to fire: attack normally.
+			type = ActionType.HEAVY;
 		}
 		if (++fighter.inputsThisTick > MAX_INPUTS_PER_TICK || !canFight(player)) {
 			return;
 		}
-		CombatAction running = fighter.action;
-		// Evading always takes priority over holding a charge.
-		if (running instanceof ChargedPunchAction charge && charge.charging()
-				&& (type == ActionType.DASH || type == ActionType.DODGE || type == ActionType.JUMP)) {
-			cancelAction(fighter);
-			running = null;
+		if (type == ActionType.CHARGE_START) {
+			fighter.chargeRefused = false;
 		}
-		if (running != null && running.age() < running.cancelTick()) {
-			if (running.cancelTick() - running.age() <= BUFFER_LEAD_TICKS) {
+		CombatAction running = fighter.action;
+		// Evading and grabbing take priority over holding a charge. The charge only ends if they happen.
+		boolean busy = running != null && running.age() < running.cancelTick()
+				&& !(isCharging(running) && replacesCharge(type));
+		if (type == ActionType.SPACE_JUMP) {
+			// Never buffered: a jump that happens late is worse than none.
+			if (!busy && fighter.engaged(now, ENGAGED_TICKS)) {
+				MovementHandler.groundJump(this, player, fighter, input, () -> endAction(fighter));
+			}
+			return;
+		}
+		if (busy) {
+			if (type == ActionType.CHARGE_START) {
+				// The key is being held, so the charge begins as soon as the current move allows.
+				fighter.buffered = new PlayerCombat.Buffered(type, input, Long.MAX_VALUE);
+			} else if (running.cancelTick() - running.age() <= BUFFER_LEAD_TICKS) {
 				fighter.buffered = new PlayerCombat.Buffered(type, input, now + BUFFER_LIFE_TICKS);
 			}
 			return;
 		}
 		perform(player, fighter, type, input);
+	}
+
+	private static boolean isCharging(CombatAction action) {
+		return action instanceof ChargedPunchAction charge && charge.charging();
+	}
+
+	private static boolean replacesCharge(ActionType type) {
+		return switch (type) {
+			case DASH, DODGE, JUMP, RANDOM_DODGE, GRAB, SHADOW_GRAB -> true;
+			default -> false;
+		};
+	}
+
+	/** @return true if releasing the key should become a heavy attack instead */
+	private boolean releaseCharge(PlayerCombat fighter) {
+		if (fighter.action instanceof ChargedPunchAction charge && charge.charging()) {
+			if (charge.age() >= config().charge.minTicks) {
+				charge.release();
+				return false;
+			}
+			cancelAction(fighter);
+			return true;
+		}
+		if (fighter.buffered != null && fighter.buffered.type() == ActionType.CHARGE_START) {
+			fighter.buffered = null;
+			return true;
+		}
+		boolean refused = fighter.chargeRefused;
+		fighter.chargeRefused = false;
+		return refused;
+	}
+
+	private void abandonCharge(PlayerCombat fighter) {
+		fighter.chargeRefused = false;
+		if (isCharging(fighter.action)) {
+			cancelAction(fighter);
+		} else if (fighter.buffered != null && fighter.buffered.type() == ActionType.CHARGE_START) {
+			fighter.buffered = null;
+		}
 	}
 
 	/** Bare hands, alive, on their own feet and not being held. */
@@ -151,32 +214,69 @@ public final class CombatManager {
 
 	private void perform(ServerPlayerEntity player, PlayerCombat fighter, ActionType type, InputFlags input) {
 		fighter.buffered = null;
-		switch (type) {
-			case DASH, DODGE, JUMP -> {
+		// Movement only ends the running move if it really happens.
+		Runnable interrupt = () -> {
+			if (isCharging(fighter.action)) {
+				cancelAction(fighter);
+			} else {
 				endAction(fighter);
-				if (type == ActionType.DASH) {
-					MovementHandler.dash(this, player, fighter, input);
-				} else if (type == ActionType.DODGE) {
-					MovementHandler.dodge(this, player, fighter, input);
-				} else {
-					MovementHandler.jump(this, player, fighter, input);
-				}
 			}
+		};
+		switch (type) {
+			case DASH -> MovementHandler.dash(this, player, fighter, input, interrupt);
+			case DODGE -> MovementHandler.dodge(this, player, fighter, input, interrupt);
+			case RANDOM_DODGE -> MovementHandler.randomDodge(this, player, fighter, interrupt);
+			case JUMP -> MovementHandler.jump(this, player, fighter, input, interrupt);
+			case AIR_JUMP -> airJump(player, fighter, input, interrupt);
 			case RAGE -> {
 				if (config().rage.enabled && !fighter.raging(now) && fighter.cooldowns.isReady("rage", now)) {
 					begin(fighter, new RageActivationAction(this, player, fighter));
 				}
 			}
+			case HEAVY -> heavyAttack(player, fighter, input);
 			default -> attack(player, fighter, type, input);
 		}
 	}
 
+	/** Jump key in mid-air: a flying kick when sprinting at someone, else an extra jump, else a Sky Slam. */
+	private void airJump(ServerPlayerEntity player, PlayerCombat fighter, InputFlags input, Runnable interrupt) {
+		if (!Entities.airborne(player)) {
+			return;
+		}
+		if (input.sprint() && input.forward() && ready(fighter, MoveId.FLYING_KICK)
+				&& sees(player, MoveId.FLYING_KICK.defaultRange() + 4, MoveId.FLYING_KICK.halfAngle())
+				&& startMove(player, fighter, MoveId.FLYING_KICK, false)) {
+			return;
+		}
+		if (MovementHandler.airJump(this, player, fighter, input, interrupt)) {
+			return;
+		}
+		if (ready(fighter, MoveId.SKY_SLAM) && sees(player, reach(MoveId.SKY_SLAM), MoveId.SKY_SLAM.halfAngle())) {
+			startMove(player, fighter, MoveId.SKY_SLAM, false);
+		}
+	}
+
+	private void heavyAttack(ServerPlayerEntity player, PlayerCombat fighter, InputFlags input) {
+		List<LivingEntity> slam = Targeting.find(player, reach(MoveId.SKY_SLAM), MoveId.SKY_SLAM.halfAngle(), 6);
+		HeavyContext context = new HeavyContext(Entities.airborne(player), input.sneak(), input.sprint(),
+				sees(player, MELEE_SCAN_RANGE * config().rangeMultiplier, 60),
+				sees(player, reach(MoveId.TELEPORT_STRIKE), MoveId.TELEPORT_STRIKE.halfAngle()),
+				!slam.isEmpty(), slam.stream().anyMatch(Entities::airborne));
+		for (MoveId move : fighter.selector.heavyCandidates(context, now, candidate -> ready(fighter, candidate))) {
+			// A move can refuse, e.g. a teleport with no room; then the next suitable one is used.
+			if (startMove(player, fighter, move, false)) {
+				return;
+			}
+		}
+	}
+
 	private void attack(ServerPlayerEntity player, PlayerCombat fighter, ActionType type, InputFlags input) {
+		Predicate<MoveId> available = candidate -> ready(fighter, candidate);
 		MoveId move = switch (type) {
-			case PUNCH, HEAVY, KICK -> fighter.selector.select(type, input, Entities.airborne(player), now,
-					candidate -> ready(fighter, candidate));
+			case PUNCH -> fighter.selector.selectLight(Entities.airborne(player), now, available);
+			case KICK -> fighter.selector.selectKick(input, Entities.airborne(player), now, available);
 			case RAPID_PUNCH -> MoveId.RAPID_PUNCH;
-			case GRAB -> MoveId.GRAB;
+			case GRAB, SHADOW_GRAB -> MoveId.GRAB;
 			case TELEPORT -> MoveId.TELEPORT_STRIKE;
 			case SKY_UPPERCUT -> MoveId.SKY_UPPERCUT;
 			case SKY_SLAM -> MoveId.SKY_SLAM;
@@ -184,11 +284,22 @@ public final class CombatManager {
 			case CHARGE_START -> MoveId.CHARGED_PUNCH;
 			default -> null;
 		};
-		if (move == null || !ready(fighter, move)) {
-			return;
+		boolean started = move != null && ready(fighter, move)
+				&& startMove(player, fighter, move, type == ActionType.SHADOW_GRAB);
+		if (!started && type == ActionType.CHARGE_START) {
+			fighter.chargeRefused = true;
 		}
+	}
+
+	/**
+	 * Starts a move that is already known to be ready.
+	 *
+	 * @param fromBehind for a grab: appear behind the opponent first
+	 * @return false if the move could not happen
+	 */
+	private boolean startMove(ServerPlayerEntity player, PlayerCombat fighter, MoveId move, boolean fromBehind) {
 		CombatAction action = switch (move) {
-			case GRAB -> new GrabAction(this, player, fighter);
+			case GRAB -> new GrabAction(this, player, fighter, fromBehind);
 			case TELEPORT_STRIKE -> new TeleportStrikeAction(this, player, fighter);
 			case SKY_UPPERCUT -> new SkyUppercutAction(this, player, fighter);
 			case SKY_SLAM -> new SkySlamAction(this, player, fighter);
@@ -199,13 +310,23 @@ public final class CombatManager {
 		if (!begin(fighter, action)) {
 			// No target or no room: a short pause instead of the full cooldown.
 			setCooldown(player, fighter, move.key(), 10);
-			return;
+			return false;
 		}
+		fighter.lastEngaged = now;
 		fighter.selector.onStarted(move, now, config().comboWindowTicks);
 		// The charged punch starts its cooldown on release.
 		if (move != MoveId.CHARGED_PUNCH) {
 			setCooldown(player, fighter, move.key(), config().cooldownTicks(config().move(move).cooldownTicks));
 		}
+		return true;
+	}
+
+	private double reach(MoveId move) {
+		return config().move(move).range * config().rangeMultiplier;
+	}
+
+	private static boolean sees(ServerPlayerEntity player, double range, double halfAngle) {
+		return !Targeting.find(player, range, halfAngle, 1).isEmpty();
 	}
 
 	private boolean ready(PlayerCombat fighter, MoveId move) {
@@ -314,6 +435,7 @@ public final class CombatManager {
 			}
 		}
 		if (!airborne) {
+			fighter.lastGrounded = now;
 			fighter.airDashUsed = false;
 			fighter.airJumpUsed = false;
 			fighter.airHovers = 0;

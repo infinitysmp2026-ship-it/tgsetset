@@ -6,6 +6,7 @@ import com.pixygaming.handcombat.combat.DamageService;
 import com.pixygaming.handcombat.combat.ImpactLevel;
 import com.pixygaming.handcombat.combat.MoveId;
 import com.pixygaming.handcombat.combat.PlayerCombat;
+import com.pixygaming.handcombat.config.CombatConfig;
 import com.pixygaming.handcombat.effects.EffectType;
 import com.pixygaming.handcombat.effects.ModSounds;
 import com.pixygaming.handcombat.effects.ServerEffects;
@@ -37,8 +38,48 @@ public final class GrabAction extends CombatAction {
 	private Vec3d lastSafe;
 	private int missedAt;
 
-	public GrabAction(CombatManager combat, ServerPlayerEntity player, PlayerCombat fighter) {
+	private final boolean fromBehind;
+	/** The opponent the fighter appeared behind; the catch goes for them and nobody else. */
+	private LivingEntity intended;
+
+	/** @param fromBehind appear behind the opponent first, if there is a safe spot */
+	public GrabAction(CombatManager combat, ServerPlayerEntity player, PlayerCombat fighter, boolean fromBehind) {
 		super(combat, player, fighter, MoveId.GRAB);
+		this.fromBehind = fromBehind;
+	}
+
+	@Override
+	public boolean start() {
+		if (fromBehind) {
+			blinkBehind();
+		}
+		return super.start();
+	}
+
+	/** Uses the Teleport Behind rules, range and safety checks. Without them the grab is a normal one. */
+	private void blinkBehind() {
+		CombatConfig.MoveTuning teleport = combat.config().move(MoveId.TELEPORT_STRIKE);
+		if (!teleport.enabled || !fighter.cooldowns.isReady(MoveId.TELEPORT_STRIKE.key(), combat.now())) {
+			return;
+		}
+		List<LivingEntity> found = Targeting.find(player, teleport.range * combat.config().rangeMultiplier,
+				MoveId.TELEPORT_STRIKE.halfAngle(), 1, this::catchable);
+		if (found.isEmpty()) {
+			return;
+		}
+		Vec3d destination = Blink.behind(world, player, found.get(0));
+		if (destination == null) {
+			return;
+		}
+		intended = found.get(0);
+		ServerEffects.send(world, EffectType.TELEPORT_VANISH, Entities.center(player), Vec3d.ZERO, 1.0f, player, null);
+		Blink.go(combat, player, fighter, intended, destination);
+		combat.setCooldown(player, fighter, MoveId.TELEPORT_STRIKE.key(),
+				combat.config().cooldownTicks(teleport.cooldownTicks));
+	}
+
+	private boolean catchable(LivingEntity e) {
+		return TargetFilter.canGrab(player, e) && !combat.isGrabbed(e) && !combat.isGrabbing(e);
 	}
 
 	@Override
@@ -67,8 +108,15 @@ public final class GrabAction extends CombatAction {
 	}
 
 	private void tryCatch() {
-		List<LivingEntity> found = Targeting.find(player, range(), move.halfAngle(), 1,
-				e -> TargetFilter.canGrab(player, e) && !combat.isGrabbed(e) && !combat.isGrabbing(e));
+		List<LivingEntity> found;
+		if (intended == null) {
+			found = Targeting.find(player, range(), move.halfAngle(), 1, this::catchable);
+		} else {
+			double reach = range() + 1 + intended.getWidth();
+			boolean inReach = catchable(intended) && player.squaredDistanceTo(intended) <= reach * reach
+					&& player.canSee(intended);
+			found = inReach ? List.of(intended) : List.of();
+		}
 		if (found.isEmpty() || !DamageService.damageOnly(player, found.get(0),
 				(float) (CATCH_DAMAGE * damageScale()))) {
 			missedAt = CATCH_TICK;

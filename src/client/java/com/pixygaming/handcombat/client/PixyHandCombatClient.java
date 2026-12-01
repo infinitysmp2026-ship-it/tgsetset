@@ -32,6 +32,7 @@ public final class PixyHandCombatClient implements ClientModInitializer {
 				.registerReloader(PixyHandCombat.id("animations"), new AnimationLibrary());
 		HudElementRegistry.addLast(PixyHandCombat.id("combat_hud"), CombatHud::render);
 
+		ClientTickEvents.START_CLIENT_TICK.register(CombatControls::startTick);
 		// Movement is applied before the player's physics step so collision is handled the same tick.
 		ClientTickEvents.START_CLIENT_TICK.register(ClientMotionController::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(PixyHandCombatClient::endTick);

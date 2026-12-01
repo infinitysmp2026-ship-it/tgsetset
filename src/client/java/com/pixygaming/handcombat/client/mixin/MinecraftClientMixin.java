@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Routes the mouse buttons to combat while the player's hands are empty. */
+/** Routes attack, and use with the heavy key, to combat while the player's hands are empty. */
 @Mixin(MinecraftClient.class)
 public abstract class MinecraftClientMixin {
 	@Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
@@ -19,7 +19,7 @@ public abstract class MinecraftClientMixin {
 	}
 
 	@Inject(method = "doItemUse", at = @At("HEAD"), cancellable = true)
-	private void pixyhandcombat$heavy(CallbackInfo ci) {
+	private void pixyhandcombat$grab(CallbackInfo ci) {
 		if (CombatControls.onUse((MinecraftClient) (Object) this)) {
 			ci.cancel();
 		}
