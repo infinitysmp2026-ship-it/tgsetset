@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "package": "com.pixygaming.handcombat.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "BipedEntityModelMixin",
+    "CameraMixin",
+    "HeldItemRendererMixin",
+    "KeyboardInputMixin",
+    "LivingEntityRenderStateMixin",
+    "LivingEntityRendererMixin",
+    "MinecraftClientMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

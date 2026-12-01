@@ -1,0 +1,145 @@
+{
+  "combat.punch_hit": {
+    "subtitle": "subtitles.pixyhandcombat.punch_hit",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.attack.strong",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 1.0
+      }
+    ]
+  },
+  "combat.kick_hit": {
+    "subtitle": "subtitles.pixyhandcombat.kick_hit",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.attack.knockback",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.9
+      }
+    ]
+  },
+  "combat.heavy_hit": {
+    "subtitle": "subtitles.pixyhandcombat.heavy_hit",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.attack.crit",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "combat.whoosh": {
+    "subtitle": "subtitles.pixyhandcombat.whoosh",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.attack.sweep",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.3
+      }
+    ]
+  },
+  "combat.grab": {
+    "subtitle": "subtitles.pixyhandcombat.grab",
+    "sounds": [
+      {
+        "name": "minecraft:item.armor.equip_leather",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.8
+      }
+    ]
+  },
+  "combat.throw": {
+    "subtitle": "subtitles.pixyhandcombat.throw",
+    "sounds": [
+      {
+        "name": "minecraft:entity.ender_dragon.flap",
+        "type": "event",
+        "volume": 0.7,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "combat.ground_impact": {
+    "subtitle": "subtitles.pixyhandcombat.ground_impact",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.big_fall",
+        "type": "event",
+        "volume": 1.0,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "ability.teleport": {
+    "subtitle": "subtitles.pixyhandcombat.teleport",
+    "sounds": [
+      {
+        "name": "minecraft:entity.enderman.teleport",
+        "type": "event",
+        "volume": 0.8,
+        "pitch": 1.2
+      }
+    ]
+  },
+  "movement.dash": {
+    "subtitle": "subtitles.pixyhandcombat.dash",
+    "sounds": [
+      {
+        "name": "minecraft:entity.phantom.flap",
+        "type": "event",
+        "volume": 0.7,
+        "pitch": 1.5
+      }
+    ]
+  },
+  "movement.jump": {
+    "subtitle": "subtitles.pixyhandcombat.jump",
+    "sounds": [
+      {
+        "name": "minecraft:entity.goat.long_jump",
+        "type": "event",
+        "volume": 0.7,
+        "pitch": 1.1
+      }
+    ]
+  },
+  "ability.charge_start": {
+    "subtitle": "subtitles.pixyhandcombat.charge_start",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.power_select",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "ability.charge_release": {
+    "subtitle": "subtitles.pixyhandcombat.charge_release",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event",
+        "volume": 0.45,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "ability.rage": {
+    "subtitle": "subtitles.pixyhandcombat.rage",
+    "sounds": [
+      {
+        "name": "minecraft:entity.ravager.roar",
+        "type": "event",
+        "volume": 0.7,
+        "pitch": 1.1
+      }
+    ]
+  }
+}

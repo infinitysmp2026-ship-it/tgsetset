@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "pixyhandcombat",
+  "version": "${version}",
+  "name": "Pixy Hand Combat",
+  "description": "Anime-style pure hand-to-hand combat: punches, kickboxing, grabs and throws, teleport strikes, aerial combos and cinematic animations.",
+  "authors": [
+    "Pixy"
+  ],
+  "license": "MIT",
+  "icon": "assets/pixyhandcombat/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.pixygaming.handcombat.PixyHandCombat"
+    ],
+    "client": [
+      "com.pixygaming.handcombat.client.PixyHandCombatClient"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "pixyhandcombat.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
